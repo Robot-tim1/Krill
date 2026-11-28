@@ -17,8 +17,9 @@ typedef struct TokenState {
 typedef struct ReplState repl_state_t;
 
 char ***krill_split_line(const char *line, repl_state_t *repl_state);
-void krill_parse_line(token_state_t *state, const char *line);
-void krill_continue_quotes(token_state_t *state, repl_state_t *repl_state);
-void krill_continue_pipe(token_state_t *state, repl_state_t *repl_state);
-void handle_pipe(token_state_t *state);
-void add_token(token_state_t *state);
+int krill_parse_line(token_state_t *state, const char *line);
+int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state);
+int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state);
+int handle_pipe(token_state_t *state);
+int add_token(token_state_t *state);
+void free_token_state(token_state_t *state);
