@@ -105,6 +105,8 @@ char *krill_read_line(repl_state_t *state) {
             break;
         }
     }
+    free(state->current_line);
+    free(state->saved_line);
     return NULL;
 }
 
