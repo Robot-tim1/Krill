@@ -105,6 +105,7 @@ char *krill_read_line(repl_state_t *state) {
             break;
         }
     }
+    disable_raw_mode();
     free(state->current_line);
     free(state->saved_line);
     return NULL;
@@ -127,7 +128,18 @@ int resize_line_buffer(repl_state_t *state) {
     char *temp = realloc(state->current_line, state->line_bufsize);
     char *temp2 = realloc(state->saved_line, state->line_bufsize);
 
-    if (!temp || !temp2) {
+    if (!temp) {
+        if (temp2) {
+            state->saved_line = temp2;
+        }
+        fprintf(stderr, "\nKrill: allocation error\n");
+        return 0;
+    }
+
+    if (!temp2) {
+        if (temp) {
+            state->current_line = temp;
+        }
         fprintf(stderr, "\nKrill: allocation error\n");
         return 0;
     }

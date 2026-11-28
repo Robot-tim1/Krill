@@ -20,6 +20,7 @@ char ***krill_split_line(const char *line, repl_state_t *repl_state) {
 
     if (!commands) {
         fprintf(stderr, "Krill: allocation error\n");
+        free(tokens);
         return NULL;
     }
     commands[0] = NULL;
