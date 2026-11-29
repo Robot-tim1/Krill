@@ -8,6 +8,12 @@
 
 #include "commands.h"
 
+static int krill_launch(command_state_t *state, char **args);
+static int krill_cd(char **args);
+static int krill_help(char **args);
+static int krill_exit(char **args);
+static void await_children(command_state_t *state);
+
 char *builtin_str[] = {
   "cd",
   "help",
@@ -101,7 +107,7 @@ int krill_execute(char ***commands) {
     return 1;
 }
 
-void await_children(command_state_t *state) {
+static void await_children(command_state_t *state) {
     pid_t wpid;
     for (int i = 0; i < state->pids_length; i++) {
         do {
@@ -113,7 +119,7 @@ void await_children(command_state_t *state) {
     }
 }
 
-int krill_launch(command_state_t *state, char **args) {
+static int krill_launch(command_state_t *state, char **args) {
     pid_t pid = fork();
     if (pid == 0) {
         if (state->in_fd != STDIN_FILENO) {
@@ -161,7 +167,7 @@ int krill_launch(command_state_t *state, char **args) {
     return 1;
 }
 
-int krill_cd(char **args) {
+static int krill_cd(char **args) {
     if (args[1] == NULL) {
         fprintf(stderr, "Krill: expected argument to \"cd\"\n");
     } else {
@@ -172,7 +178,7 @@ int krill_cd(char **args) {
     return 1;
 }
 
-int krill_help(char **args) {
+static int krill_help(char **args) {
     int i;
     printf("Krill started as Stephen Brennan's LSH\n");
     printf("Type program names and arguments, and hit enter.\n");
@@ -186,6 +192,6 @@ int krill_help(char **args) {
     return 1;
 }
 
-int krill_exit(char **args) {
+static int krill_exit(char **args) {
     return 0;
 }
