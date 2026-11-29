@@ -14,16 +14,16 @@ static int krill_help(char **args);
 static int krill_exit(char **args);
 static void await_children(command_state_t *state);
 
-char *builtin_str[] = {
+static const char *const builtin_str[] = {
   "cd",
   "help",
   "exit"
 };
 
-int (*builtin_func[]) (char **) = {
-  &krill_cd,
-  &krill_help,
-  &krill_exit
+static int (*const builtin_func[]) (char **) = {
+  krill_cd,
+  krill_help,
+  krill_exit
 };
 
 int krill_num_builtins() {
@@ -40,7 +40,7 @@ int krill_execute(char ***commands) {
         char **args = commands[0];
         for (i = 0; i < krill_num_builtins(); i++) {
             if (strcmp(args[0], builtin_str[i]) == 0) {
-                return (*builtin_func[i])(args);
+                return builtin_func[i](args);
             }
         }
     }
@@ -137,7 +137,7 @@ static int krill_launch(command_state_t *state, char **args) {
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
                 if (strcmp(args[0], builtin_str[i]) == 0) {
-                    (*builtin_func[i])(args);
+                    builtin_func[i](args);
                     break;
                 }
             }
