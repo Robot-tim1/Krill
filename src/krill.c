@@ -89,7 +89,7 @@ void krill_loop(void) {
             repl_state.prompt = NULL;
             continue;
         }
-        commands = krill_split_line(line, &repl_state);
+        commands = krill_split_line(&repl_state, line);
         if (!commands) {
             free(line);
             free(repl_state.prompt);

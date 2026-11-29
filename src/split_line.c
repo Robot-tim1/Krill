@@ -7,7 +7,7 @@
 
 #define TOK_BUFSIZE 64
 
-char ***krill_split_line(const char *line, repl_state_t *repl_state) {
+char ***krill_split_line(repl_state_t *repl_state, const char *line) {
     char **tokens = malloc(TOK_BUFSIZE * sizeof(char *));
 
     if (!tokens) {

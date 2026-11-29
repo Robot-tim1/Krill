@@ -83,7 +83,7 @@ int krill_execute(char ***commands) {
         }
 
         state.is_last_command = commands[i+1] == NULL;
-        if (!krill_launch(args, &state)) {
+        if (!krill_launch(&state, args)) {
             if (state.in_fd != STDIN_FILENO) {
                 close(state.in_fd);
             }
@@ -113,7 +113,7 @@ void await_children(command_state_t *state) {
     }
 }
 
-int krill_launch(char **args, command_state_t *state) {
+int krill_launch(command_state_t *state, char **args) {
     pid_t pid = fork();
     if (pid == 0) {
         if (state->in_fd != STDIN_FILENO) {

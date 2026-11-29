@@ -11,7 +11,7 @@ typedef struct CommandState {
     bool is_builtin;
 } command_state_t;
 
-int krill_launch(char **args, command_state_t *state);
+int krill_launch(command_state_t *state, char **args);
 int krill_execute(char ***commands);
 int krill_cd(char **args);
 int krill_help(char **args);
