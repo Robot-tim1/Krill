@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <sys/types.h>
+#include <errno.h>
 
 #include "commands.h"
 
@@ -38,53 +39,91 @@ int krill_execute(char ***commands) {
         }
     }
 
-    int in_fd = STDIN_FILENO;
+    int num_cmds = 0;
+    for (i = 0; commands[i] != NULL; i++) {
+        num_cmds++;
+    }
+    pid_t *child_pids = malloc(num_cmds * sizeof(pid_t));
+
+    if (!child_pids) {
+        fprintf(stderr, "Krill: allocation error\n");
+        return 1;
+    }
+
+    command_state_t state = {
+        .child_pids = child_pids,
+        .pids_length = 0,
+        .in_fd = STDIN_FILENO,
+        .is_last_command = false,
+        .is_builtin = false
+    };
 
     for (i = 0; commands[i] != NULL; i++) {
         char **args = commands[i];
-        bool builtin = false;
+        state.is_builtin = false;
         
         int fd[2];
         if (pipe(fd) == -1) {
             perror("Krill");
-            exit(EXIT_FAILURE);
+            if (state.in_fd != STDIN_FILENO) {
+                close(state.in_fd);
+            }
+            
+            await_children(&state);
+            free(state.child_pids);
+            return 1;
         }
 
         for (int j = 0; j < krill_num_builtins(); j++) {
             if (strcmp(args[0], builtin_str[j]) == 0) {
-                builtin = true;
+                state.is_builtin = true;
                 break;
             }
         }
 
-        krill_launch(args, fd, &in_fd, commands[i+1] == NULL, builtin);
+        state.is_last_command = commands[i+1] == NULL;
+        if (!krill_launch(args, &state, fd)) {
+            await_children(&state);
+            free(state.child_pids);
+            return 1;
+        }
     }
 
-    close(in_fd);
+    close(state.in_fd);
 
-    for (int i = 0; commands[i] != NULL; i++) {
-        wait(NULL);
-    }
-
+    await_children(&state);
+    free(state.child_pids);
     return 1;
 }
 
-int krill_launch(char **args, int *fd, int *in_fd, bool is_last_command, bool is_builtin) {
+void await_children(command_state_t *state) {
+    pid_t wpid;
+    for (int i = 0; i < state->pids_length; i++) {
+        do {
+            wpid = waitpid(state->child_pids[i], NULL, 0);
+        } while (wpid == -1 && errno == EINTR);
+        if (wpid == -1) {
+            perror("Krill: waitpid");
+        }
+    }
+}
+
+int krill_launch(char **args, command_state_t *state, int *fd) {
     pid_t pid = fork();
     if (pid == 0) {
-        if (*in_fd != STDIN_FILENO) {
-            dup2(*in_fd, STDIN_FILENO);
-            close(*in_fd);
+        if (state->in_fd != STDIN_FILENO) {
+            dup2(state->in_fd, STDIN_FILENO);
+            close(state->in_fd);
         }
 
-        if (!is_last_command) {
+        if (!state->is_last_command) {
             dup2(fd[1], STDOUT_FILENO);
         }
 
         close(fd[0]);
         close(fd[1]);
         
-        if (is_builtin) {
+        if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
                 if (strcmp(args[0], builtin_str[i]) == 0) {
                     (*builtin_func[i])(args);
@@ -99,14 +138,23 @@ int krill_launch(char **args, int *fd, int *in_fd, bool is_last_command, bool is
         exit(EXIT_FAILURE);
     } else if (pid < 0) {
         perror("Krill");
+        if (state->in_fd != STDIN_FILENO) {
+            close(state->in_fd);
+        }
+        close(fd[0]);
+        close(fd[1]);
+        return 0;
     }
 
-    if (*in_fd != STDIN_FILENO) {
-        close(*in_fd);
+    if (state->in_fd != STDIN_FILENO) {
+        close(state->in_fd);
     }
 
-    *in_fd = fd[0];
+    state->in_fd = fd[0];
     close(fd[1]);
+
+    state->child_pids[state->pids_length] = pid;
+    state->pids_length++;
     
     return 1;
 }
