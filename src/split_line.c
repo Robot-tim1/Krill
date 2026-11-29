@@ -7,6 +7,13 @@
 
 #define TOK_BUFSIZE 64
 
+static int krill_parse_line(token_state_t *state, const char *line);
+static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state);
+static int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state);
+static int handle_pipe(token_state_t *state);
+static int add_token(token_state_t *state);
+static void free_token_state(token_state_t *state);
+
 char ***krill_split_line(repl_state_t *repl_state, const char *line) {
     char **tokens = malloc(TOK_BUFSIZE * sizeof(char *));
 
@@ -85,7 +92,7 @@ char ***krill_split_line(repl_state_t *repl_state, const char *line) {
     return state.commands;
 }
 
-void free_token_state(token_state_t *state) {
+static void free_token_state(token_state_t *state) {
     if (state->token) {
         free(state->token);
     }
@@ -104,7 +111,7 @@ void free_token_state(token_state_t *state) {
     free(state->commands);
 }
 
-int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state) {
+static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state) {
     char *line;
     repl_state->add_newline = true;
 
@@ -138,7 +145,7 @@ int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state) {
     return 1;
 }
 
-int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state) {
+static int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state) {
     char *line;
     repl_state->add_space = true;
 
@@ -158,7 +165,7 @@ int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state) {
     return 1;
 }
 
-int krill_parse_line(token_state_t *state, const char *line) {
+static int krill_parse_line(token_state_t *state, const char *line) {
     int line_position = 0;
 
     while (line[line_position] != '\0') {
@@ -247,7 +254,7 @@ int krill_parse_line(token_state_t *state, const char *line) {
     return 1;
 }
 
-int add_token(token_state_t *state) {
+static int add_token(token_state_t *state) {
     state->token[state->token_position] = '\0';
     
     state->tokens[state->word_position] = state->token;
@@ -271,7 +278,7 @@ int add_token(token_state_t *state) {
     return 1;
 }
 
-int handle_pipe(token_state_t *state) {
+static int handle_pipe(token_state_t *state) {
     if (state->token) {
         if (!add_token(state)) {
             return 0;
