@@ -50,8 +50,10 @@ int krill_execute(char ***commands) {
         return 1;
     }
 
+    int fd[2];
     command_state_t state = {
         .child_pids = child_pids,
+        .fd = fd,
         .pids_length = 0,
         .in_fd = STDIN_FILENO,
         .is_last_command = false,
@@ -61,9 +63,8 @@ int krill_execute(char ***commands) {
     for (i = 0; commands[i] != NULL; i++) {
         char **args = commands[i];
         state.is_builtin = false;
-        
-        int fd[2];
-        if (pipe(fd) == -1) {
+
+        if (pipe(state.fd) == -1) {
             perror("Krill");
             if (state.in_fd != STDIN_FILENO) {
                 close(state.in_fd);
@@ -82,7 +83,7 @@ int krill_execute(char ***commands) {
         }
 
         state.is_last_command = commands[i+1] == NULL;
-        if (!krill_launch(args, &state, fd)) {
+        if (!krill_launch(args, &state)) {
             if (state.in_fd != STDIN_FILENO) {
                 close(state.in_fd);
             }
@@ -112,7 +113,7 @@ void await_children(command_state_t *state) {
     }
 }
 
-int krill_launch(char **args, command_state_t *state, int *fd) {
+int krill_launch(char **args, command_state_t *state) {
     pid_t pid = fork();
     if (pid == 0) {
         if (state->in_fd != STDIN_FILENO) {
@@ -121,11 +122,11 @@ int krill_launch(char **args, command_state_t *state, int *fd) {
         }
 
         if (!state->is_last_command) {
-            dup2(fd[1], STDOUT_FILENO);
+            dup2(state->fd[1], STDOUT_FILENO);
         }
 
-        close(fd[0]);
-        close(fd[1]);
+        close(state->fd[0]);
+        close(state->fd[1]);
         
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
@@ -142,8 +143,8 @@ int krill_launch(char **args, command_state_t *state, int *fd) {
         exit(EXIT_FAILURE);
     } else if (pid < 0) {
         perror("Krill");
-        close(fd[0]);
-        close(fd[1]);
+        close(state->fd[0]);
+        close(state->fd[1]);
         return 0;
     }
 
@@ -151,8 +152,8 @@ int krill_launch(char **args, command_state_t *state, int *fd) {
         close(state->in_fd);
     }
 
-    state->in_fd = fd[0];
-    close(fd[1]);
+    state->in_fd = state->fd[0];
+    close(state->fd[1]);
 
     state->child_pids[state->pids_length] = pid;
     state->pids_length++;
