@@ -79,7 +79,7 @@ void krill_loop(void) {
             cwd_to_print = new_cwd;
         }
         if (asprintf(&repl_state.prompt, "%s%s@%s%s:%s%s%s$ ", RED, pw->pw_name, hostname, RESET, HRED, cwd_to_print, RESET) == -1) {
-            perror("Krill");
+            perror("Krill: asprintf");
             return;
         }
         

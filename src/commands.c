@@ -71,7 +71,7 @@ int krill_execute(char ***commands) {
         state.is_builtin = false;
 
         if (pipe(state.fd) == -1) {
-            perror("Krill");
+            perror("Krill: pipe");
             if (state.in_fd != STDIN_FILENO) {
                 close(state.in_fd);
             }
@@ -148,7 +148,7 @@ static int krill_launch(command_state_t *state, char **args) {
         }
         exit(EXIT_FAILURE);
     } else if (pid < 0) {
-        perror("Krill");
+        perror("Krill: fork");
         close(state->fd[0]);
         close(state->fd[1]);
         return 0;
