@@ -109,12 +109,15 @@ int krill_execute(char ***commands) {
 
 static void await_children(command_state_t *state) {
     pid_t wpid;
+    int status;
     for (int i = 0; i < state->pids_length; i++) {
         do {
-            wpid = waitpid(state->child_pids[i], NULL, 0);
+            wpid = waitpid(state->child_pids[i], &status, 0);
         } while (wpid == -1 && errno == EINTR);
         if (wpid == -1) {
             perror("Krill: waitpid");
+        } else if (WIFSIGNALED(status) && WTERMSIG(status) == SIGINT) {
+            write(STDOUT_FILENO, "\n", 1);
         }
     }
 }
@@ -133,6 +136,19 @@ static int krill_launch(command_state_t *state, char **args) {
 
         close(state->fd[0]);
         close(state->fd[1]);
+
+        struct sigaction sa;
+        sa.sa_handler = SIG_DFL;
+        if (sigemptyset(&sa.sa_mask) == -1) {
+            perror("Krill: sigemptyset");
+            _exit(EXIT_FAILURE);
+        }
+        sa.sa_flags = 0;
+
+        if (sigaction(SIGINT, &sa, NULL) == -1) {
+            perror("Krill: sigaction");
+            _exit(EXIT_FAILURE);
+        }
         
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
@@ -146,7 +162,7 @@ static int krill_launch(command_state_t *state, char **args) {
                 perror("Krill");
             }
         }
-        exit(EXIT_FAILURE);
+        _exit(EXIT_FAILURE);
     } else if (pid < 0) {
         perror("Krill: fork");
         close(state->fd[0]);
@@ -179,6 +195,7 @@ static int krill_cd(char **args) {
 }
 
 static int krill_help(char **args) {
+    (void)args;
     int i;
     printf("Krill started as Stephen Brennan's LSH\n");
     printf("Type program names and arguments, and hit enter.\n");
@@ -193,5 +210,6 @@ static int krill_help(char **args) {
 }
 
 static int krill_exit(char **args) {
+    (void)args;
     return 0;
 }

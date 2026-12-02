@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <pwd.h>
 #include <sys/types.h>
+#include <signal.h>
 
 #include "krill.h"
 #include "split_line.h"
@@ -25,6 +26,19 @@ void krill_loop(void) {
     int status = 1;
     char hostname[256];
     char *home = getenv("HOME");
+
+    struct sigaction sa;
+    sa.sa_handler = SIG_IGN;
+    if (sigemptyset(&sa.sa_mask) == -1) {
+        perror("Krill: sigemptyset");
+        return;
+    }
+    sa.sa_flags = 0;
+
+    if (sigaction(SIGINT, &sa, NULL) == -1) {
+        perror("Krill: sigaction");
+        return;
+    }
 
     if (gethostname(hostname, sizeof(hostname)) != 0) {
         perror("Krill");

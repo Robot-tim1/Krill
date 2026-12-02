@@ -86,6 +86,15 @@ char *krill_read_line(repl_state_t *state) {
                 }
             }
             break;
+        case '\x03':
+            disable_raw_mode();
+            puts("^C");
+            
+            free(state->current_line);
+            free(state->saved_line);
+            state->saved_line = NULL;
+            
+            return NULL;
         case '\x04':
             disable_raw_mode();
             fputs("\n", stdout);
