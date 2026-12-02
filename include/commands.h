@@ -9,6 +9,7 @@ typedef struct CommandState {
     int in_fd;
     bool is_last_command;
     bool is_builtin;
+    bool first_interrupt;
 } command_state_t;
 
 int krill_execute(char ***commands);

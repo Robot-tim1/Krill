@@ -63,7 +63,8 @@ int krill_execute(char ***commands) {
         .pids_length = 0,
         .in_fd = STDIN_FILENO,
         .is_last_command = false,
-        .is_builtin = false
+        .is_builtin = false,
+        .first_interrupt = true
     };
 
     for (i = 0; commands[i] != NULL; i++) {
@@ -116,7 +117,8 @@ static void await_children(command_state_t *state) {
         } while (wpid == -1 && errno == EINTR);
         if (wpid == -1) {
             perror("Krill: waitpid");
-        } else if (WIFSIGNALED(status) && WTERMSIG(status) == SIGINT) {
+        } else if (state->first_interrupt && WIFSIGNALED(status) && WTERMSIG(status) == SIGINT) {
+            state->first_interrupt = false;
             write(STDOUT_FILENO, "\n", 1);
         }
     }
