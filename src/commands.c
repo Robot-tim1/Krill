@@ -208,7 +208,7 @@ static int krill_launch(command_state_t *state, char **args) {
         if (setpgid(pid, state->pgid) == -1 && errno != EACCES) {
             perror("Krill: setpgid");
         }
-        set_foreground_group(pid);
+        set_foreground_group(state->pgid);
     } else {
         if (setpgid(pid, state->pgid) == -1 && errno != EACCES) {
             perror("Krill: setpgid");
