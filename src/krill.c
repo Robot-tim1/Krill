@@ -5,6 +5,7 @@
 #include <pwd.h>
 #include <sys/types.h>
 #include <signal.h>
+#include <fcntl.h>
 
 #include "krill.h"
 #include "split_line.h"
@@ -39,6 +40,19 @@ void krill_loop(void) {
         perror("Krill: sigaction");
         return;
     }
+
+    if (sigaction(SIGTTOU, &sa, NULL) == -1) {
+        perror("Krill: sigaction");
+        return;
+    }
+
+    pid_t shell_pgid = getpid();
+    if (setpgid(shell_pgid, shell_pgid) == -1) {
+        perror("Krill: setpgid");
+        return;
+    }
+    set_foreground_group(shell_pgid);
+
 
     if (gethostname(hostname, sizeof(hostname)) != 0) {
         perror("Krill");

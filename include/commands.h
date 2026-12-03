@@ -5,6 +5,7 @@
 typedef struct CommandState {
     pid_t *child_pids;
     int *fd;
+    pid_t pgid;
     int pids_length;
     int in_fd;
     bool is_last_command;
@@ -13,3 +14,4 @@ typedef struct CommandState {
 } command_state_t;
 
 int krill_execute(char ***commands);
+void set_foreground_group(pid_t pid);

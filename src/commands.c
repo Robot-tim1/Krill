@@ -5,6 +5,7 @@
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <errno.h>
+#include <fcntl.h>
 
 #include "commands.h"
 
@@ -60,6 +61,7 @@ int krill_execute(char ***commands) {
     command_state_t state = {
         .child_pids = child_pids,
         .fd = fd,
+        .pgid = 0,
         .pids_length = 0,
         .in_fd = STDIN_FILENO,
         .is_last_command = false,
@@ -104,6 +106,8 @@ int krill_execute(char ***commands) {
     close(state.in_fd);
 
     await_children(&state);
+    set_foreground_group(getpgrp());
+
     free(state.child_pids);
     return 1;
 }
@@ -124,6 +128,16 @@ static void await_children(command_state_t *state) {
     }
 }
 
+void set_foreground_group(pid_t pid) {
+    int tty_fd = open("/dev/tty", O_RDWR);
+    if (tty_fd >= 0) {
+        if (isatty(tty_fd)) {
+            tcsetpgrp(tty_fd, pid);
+        }
+        close(tty_fd);
+    }
+}
+
 static int krill_launch(command_state_t *state, char **args) {
     pid_t pid = fork();
     if (pid == 0) {
@@ -139,6 +153,11 @@ static int krill_launch(command_state_t *state, char **args) {
         close(state->fd[0]);
         close(state->fd[1]);
 
+        if (setpgid(0, state->pgid) == -1) {
+            perror("Krill: setpgid");
+            _exit(EXIT_FAILURE);
+        }
+
         struct sigaction sa;
         sa.sa_handler = SIG_DFL;
         if (sigemptyset(&sa.sa_mask) == -1) {
@@ -148,6 +167,11 @@ static int krill_launch(command_state_t *state, char **args) {
         sa.sa_flags = 0;
 
         if (sigaction(SIGINT, &sa, NULL) == -1) {
+            perror("Krill: sigaction");
+            _exit(EXIT_FAILURE);
+        }
+
+        if (sigaction(SIGTTOU, &sa, NULL) == -1) {
             perror("Krill: sigaction");
             _exit(EXIT_FAILURE);
         }
@@ -178,6 +202,18 @@ static int krill_launch(command_state_t *state, char **args) {
 
     state->in_fd = state->fd[0];
     close(state->fd[1]);
+
+    if (state->pgid == 0) {
+        state->pgid = pid;
+        if (setpgid(pid, state->pgid) == -1 && errno != EACCES) {
+            perror("Krill: setpgid");
+        }
+        set_foreground_group(pid);
+    } else {
+        if (setpgid(pid, state->pgid) == -1 && errno != EACCES) {
+            perror("Krill: setpgid");
+        }
+    }
 
     state->child_pids[state->pids_length] = pid;
     state->pids_length++;
