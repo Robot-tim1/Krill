@@ -1,6 +1,6 @@
 # Compiler and flags
 CC      := gcc
-CFLAGS  := -Wall -Wextra -Wimplicit-function-declaration -Iinclude -g
+CFLAGS  := -std=gnu17 -Wall -Wextra -Wimplicit-function-declaration -Iinclude -g
 LDFLAGS :=
 
 # Directories
