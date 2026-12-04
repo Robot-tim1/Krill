@@ -18,7 +18,7 @@ static void handle_down_arrow(repl_state_t *state);
 static void handle_left_arrow(repl_state_t *state);
 static void handle_right_arrow(repl_state_t *state);
 
-static int handle_ctrl_y(repl_state_t *state);
+static void handle_ctrl_y(repl_state_t *state);
 static void handle_ctrl_k(repl_state_t *state);
 static void handle_ctrl_u(repl_state_t *state);
 static void handle_ctrl_a(repl_state_t *state);
@@ -27,6 +27,7 @@ static void handle_ctrl_e(repl_state_t *state);
 static void redraw_line(repl_state_t *state);
 static void reposition_cursor(repl_state_t *state);
 static int resize_line_buffer(repl_state_t *state);
+static int resize_saved_buffer(repl_state_t *state);
 static int resize_yanked_buffer(repl_state_t *state);
 static void downsize_yanked_buffer(repl_state_t *state);
 
@@ -109,7 +110,7 @@ char *krill_read_line(repl_state_t *state) {
             
             exit(EXIT_SUCCESS);
         case '\x19':
-            status = handle_ctrl_y(state);
+            handle_ctrl_y(state);
             break;
         case '\x15':
             handle_ctrl_u(state);
@@ -162,26 +163,27 @@ static void reposition_cursor(repl_state_t *state) {
 static int resize_line_buffer(repl_state_t *state) {
     state->line_bufsize *= 2;
     char *temp = realloc(state->current_line, state->line_bufsize);
-    char *temp2 = realloc(state->saved_line, state->line_bufsize);
 
     if (!temp) {
-        if (temp2) {
-            state->saved_line = temp2;
-        }
-        fprintf(stderr, "\nKrill: allocation error\n");
-        return 0;
-    }
-
-    if (!temp2) {
-        if (temp) {
-            state->current_line = temp;
-        }
         fprintf(stderr, "\nKrill: allocation error\n");
         return 0;
     }
     
+    state->resize_saved_line = true;
     state->current_line = temp;
-    state->saved_line = temp2;
+    return 1;
+}
+
+static int resize_saved_buffer(repl_state_t *state) {
+    char *temp = realloc(state->saved_line, state->line_bufsize);
+    state->resize_saved_line = false;
+
+    if (!temp) {
+        fprintf(stderr, "\nKrill: allocation error\n");
+        return 0;
+    }
+    
+    state->saved_line= temp;
     return 1;
 }
 
@@ -284,6 +286,11 @@ static char *handle_enter(repl_state_t *state) {
 static int handle_up_arrow(repl_state_t *state) {
     if (state->history->size && state->history_position < state->history->size - 1) {
         if (state->history_position == -1) {
+            if (state->resize_saved_line) {
+                if (!resize_saved_buffer(state)) {
+                    return 0;
+                }
+            }
             strcpy(state->saved_line, state->current_line);
         }
 
@@ -339,15 +346,17 @@ static void handle_left_arrow(repl_state_t *state) {
     }
 }
 
-static int handle_ctrl_y(repl_state_t *state) {
+static void handle_ctrl_y(repl_state_t *state) {
     if (state->yanked_line[0] == '\0') {
-        return 1;
+        return;
     }
     
     int yanked_length = strlen(state->yanked_line);
     while (state->line_length + yanked_length + 2 >= state->line_bufsize) {
         if (!resize_line_buffer(state)) {
-            return 0;
+            redraw_line(state);
+            reposition_cursor(state);
+            return;
         }
     }
     
@@ -363,7 +372,6 @@ static int handle_ctrl_y(repl_state_t *state) {
 
     redraw_line(state);
     reposition_cursor(state);
-    return 1;
 }
 
 static void handle_ctrl_u(repl_state_t *state) {

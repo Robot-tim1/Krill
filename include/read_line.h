@@ -18,6 +18,7 @@ typedef struct ReplState {
     bool secondary;
     bool add_newline;
     bool add_space;
+    bool resize_saved_line;
 } repl_state_t;
 
 #define RL_BUFSIZE 4096
