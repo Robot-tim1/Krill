@@ -22,6 +22,8 @@ static void handle_right_arrow(repl_state_t *state);
 static int handle_ctrl_y(repl_state_t *state);
 static void handle_ctrl_k(repl_state_t *state);
 static void handle_ctrl_u(repl_state_t *state);
+static void handle_ctrl_a(repl_state_t *state);
+static void handle_ctrl_e(repl_state_t *state);
 
 static void redraw_line(repl_state_t *state);
 static void reposition_cursor(repl_state_t *state);
@@ -112,6 +114,12 @@ char *krill_read_line(repl_state_t *state) {
             break;
         case '\x0B':
             handle_ctrl_k(state);
+            break;
+        case '\x01':
+            handle_ctrl_a(state);
+            break;
+        case '\x05':
+            handle_ctrl_e(state);
             break;
         case '\f':
             printf("\033[H\033[2J%s%s", state->prompt, state->current_line);
@@ -359,5 +367,16 @@ static void handle_ctrl_k(repl_state_t *state) {
     state->line_length = state->line_position + 1;
     state->current_line[state->line_length] = '\0';
 
+    redraw_line(state);
+}
+
+static void handle_ctrl_a(repl_state_t *state) {
+    state->line_position = -1;
+    redraw_line(state);
+    reposition_cursor(state);
+}
+
+static void handle_ctrl_e(repl_state_t *state) {
+    state->line_position = state->line_length - 1;
     redraw_line(state);
 }
