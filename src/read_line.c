@@ -7,7 +7,6 @@
 #include "terminal_mode.h"
 #include "history_queue.h"
 
-#define RL_BUFSIZE 4096
 #define CLEAR_LINE "\x1b[2K\r"
 
 static int handle_key_input(repl_state_t *state, char c);
@@ -28,6 +27,8 @@ static void handle_ctrl_e(repl_state_t *state);
 static void redraw_line(repl_state_t *state);
 static void reposition_cursor(repl_state_t *state);
 static int resize_line_buffer(repl_state_t *state);
+static int resize_yanked_buffer(repl_state_t *state);
+static void downsize_yanked_buffer(repl_state_t *state);
 
 char *krill_read_line(repl_state_t *state) {
     state->line_bufsize = RL_BUFSIZE;
@@ -93,8 +94,7 @@ char *krill_read_line(repl_state_t *state) {
             puts("^C");
             
             free(state->current_line);
-            free(state->saved_line);
-            state->saved_line = NULL;
+            free(state->saved_line); 
             
             return NULL;
         case '\x04':
@@ -103,7 +103,9 @@ char *krill_read_line(repl_state_t *state) {
             
             free(state->current_line);
             free(state->saved_line);
-            state->saved_line = NULL;
+            free(state->yanked_line);
+            free(state->prompt);
+            free_queue(state->history);
             
             exit(EXIT_SUCCESS);
         case '\x19':
@@ -183,6 +185,30 @@ static int resize_line_buffer(repl_state_t *state) {
     return 1;
 }
 
+static int resize_yanked_buffer(repl_state_t *state) {
+    char *temp = realloc(state->yanked_line, state->yanked_bufsize * 2);
+
+    if (!temp) {
+        fprintf(stderr, "\nKrill: allocation error\n");
+        return 0;
+    }
+
+    state->yanked_bufsize *= 2;
+    state->yanked_line = temp;
+    return 1;
+}
+
+static void downsize_yanked_buffer(repl_state_t *state) {
+    char *temp = realloc(state->yanked_line, state->yanked_bufsize / 2);
+
+    if (!temp) {
+        return;
+    }
+
+    state->yanked_bufsize /= 2;
+    state->yanked_line = temp;
+}
+
 static int handle_key_input(repl_state_t *state, char c) {
     if (c >= 32 && c <= 126) {
         state->line_position++;
@@ -251,7 +277,6 @@ static char *handle_enter(repl_state_t *state) {
     state->line_position = state->line_length;
     state->current_line[state->line_position] = '\0';
     free(state->saved_line);
-    state->saved_line = NULL;
             
     return state->current_line;
 }
@@ -346,6 +371,17 @@ static void handle_ctrl_u(repl_state_t *state) {
         return;
     }
 
+    while (state->line_position + 1 > state->yanked_bufsize) {
+        if (!resize_yanked_buffer(state)) {
+            redraw_line(state);
+            reposition_cursor(state);
+            return;
+        }
+    }
+    if (state->yanked_bufsize > RL_BUFSIZE && state->line_position + 1 <= state->yanked_bufsize / 8) {
+        downsize_yanked_buffer(state);
+    }
+
     memcpy(state->yanked_line, state->current_line, state->line_position + 1);
     state->yanked_line[state->line_position + 1] = '\0';
 
@@ -362,7 +398,18 @@ static void handle_ctrl_k(repl_state_t *state) {
     if (state->current_line[0] == '\0' || state->line_position + 1 == state->line_length) {
         return;
     }
-    
+
+    while (state->line_length - state->line_position - 1 > state->yanked_bufsize) {
+        if (!resize_yanked_buffer(state)) {
+            redraw_line(state);
+            reposition_cursor(state);
+            return;
+        }
+    }
+    if (state->yanked_bufsize > RL_BUFSIZE && state->line_length - state->line_position - 1 <= state->yanked_bufsize / 8) {
+        downsize_yanked_buffer(state);
+    }
+
     strcpy(state->yanked_line, state->current_line + state->line_position + 1);
     state->line_length = state->line_position + 1;
     state->current_line[state->line_length] = '\0';

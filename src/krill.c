@@ -73,13 +73,14 @@ void krill_loop(void) {
         return;
     }
 
-    char yanked[4096] = {0};
+    char *yanked = calloc(RL_BUFSIZE, sizeof(char));
 
     repl_state_t repl_state = {
         .history = history,
         .current_line = NULL,
         .saved_line = NULL,
         .yanked_line = yanked,
+        .yanked_bufsize = RL_BUFSIZE,
         .prompt = NULL,
         .line_position = -1,
         .history_position = -1,
@@ -137,5 +138,6 @@ void krill_loop(void) {
         free(repl_state.prompt);
         repl_state.prompt = NULL;
     } while (status);
+    free(yanked);
     free_queue(history);
 }

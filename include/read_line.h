@@ -13,10 +13,13 @@ typedef struct ReplState {
     int line_position;
     int line_length;
     int line_bufsize;
+    int yanked_bufsize;
     int history_position;
     bool secondary;
     bool add_newline;
     bool add_space;
 } repl_state_t;
+
+#define RL_BUFSIZE 4096
 
 char *krill_read_line(repl_state_t *state);
