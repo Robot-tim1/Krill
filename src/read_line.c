@@ -371,14 +371,14 @@ static void handle_ctrl_u(repl_state_t *state) {
         return;
     }
 
-    while (state->line_position + 1 > state->yanked_bufsize) {
+    while (state->line_position + 2 > state->yanked_bufsize) {
         if (!resize_yanked_buffer(state)) {
             redraw_line(state);
             reposition_cursor(state);
             return;
         }
     }
-    if (state->yanked_bufsize > RL_BUFSIZE && state->line_position + 1 <= state->yanked_bufsize / 8) {
+    if (state->yanked_bufsize > RL_BUFSIZE && state->line_position + 2 <= state->yanked_bufsize / 8) {
         downsize_yanked_buffer(state);
     }
 
@@ -399,14 +399,14 @@ static void handle_ctrl_k(repl_state_t *state) {
         return;
     }
 
-    while (state->line_length - state->line_position - 1 > state->yanked_bufsize) {
+    while (state->line_length - state->line_position > state->yanked_bufsize) {
         if (!resize_yanked_buffer(state)) {
             redraw_line(state);
             reposition_cursor(state);
             return;
         }
     }
-    if (state->yanked_bufsize > RL_BUFSIZE && state->line_length - state->line_position - 1 <= state->yanked_bufsize / 8) {
+    if (state->yanked_bufsize > RL_BUFSIZE && state->line_length - state->line_position <= state->yanked_bufsize / 8) {
         downsize_yanked_buffer(state);
     }
 
