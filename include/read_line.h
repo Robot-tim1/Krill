@@ -16,7 +16,6 @@ typedef struct ReplState {
     int yanked_bufsize;
     int history_position;
     bool secondary;
-    bool add_newline;
     bool add_space;
     bool resize_saved_line;
     bool scrolled;

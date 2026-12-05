@@ -113,7 +113,7 @@ static void free_token_state(token_state_t *state) {
 
 static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state) {
     char *line;
-    repl_state->add_newline = true;
+    repl_state->add_space = true;
 
     if (!state->token) {
         state->token = malloc(state->token_bufsize);
@@ -123,7 +123,7 @@ static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state)
         }
     }
 
-    state->token[state->token_position] = '\n';
+    state->token[state->token_position] = ' ';
     state->token_position++;
     while (state->is_double_quoted || state->is_single_quoted) {
         line = krill_read_line(repl_state);
@@ -134,14 +134,14 @@ static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state)
             free(line);
             return 0;
         }
-        if (state->is_double_quoted || state->is_single_quoted) {
-            state->token[state->token_position] = '\n';
+        if ((state->is_double_quoted || state->is_single_quoted) && line[0] != '\0') {
+            state->token[state->token_position] = ' ';
             state->token_position++;
         }
         free(line);
     }
 
-    repl_state->add_newline = false;
+    repl_state->add_space = false;
     return 1;
 }
 

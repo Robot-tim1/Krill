@@ -331,14 +331,7 @@ static void handle_backspace(repl_state_t *state) {
 
 static char *handle_enter(repl_state_t *state) {
     if (state->secondary) {
-        if (state->add_newline) {
-            if (append_latest(state->history, "\n") == 0) {
-                fprintf(stderr, "Krill: error updating command history\n");
-                free(state->current_line);
-                free(state->saved_line);
-                return NULL;
-            }
-        } else if (state->add_space && state->current_line[0] != '\0') {
+        if (state->add_space && state->current_line[0] != '\0') {
             if (append_latest(state->history, " ") == 0) {
                 fprintf(stderr, "Krill: error updating command history\n");
                 free(state->current_line);
