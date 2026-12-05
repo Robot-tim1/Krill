@@ -8,8 +8,7 @@
 #include "terminal_mode.h"
 #include "history_queue.h"
 
-#define CLEAR_LINE "\x1b[2K\r"
-#define MOVE_UP "\x1b[1A"
+#define CLEAR_LINES "\r\x1b[J"
 
 static void handle_key_input(repl_state_t *state, char c);
 static void handle_backspace(repl_state_t *state);
@@ -152,34 +151,36 @@ char *krill_read_line(repl_state_t *state) {
 }
 
 static void redraw_line(repl_state_t *state) {
-    printf("%s%s", state->prompt, state->current_line);
+    fputs(state->prompt, stdout);
+    fputs(state->current_line, stdout);
+    reposition_cursor(state);
     fflush(stdout);
 }
 
 static void clear_lines(repl_state_t *state) {
     struct winsize w;
     int terminal_width;
-    int line_width = strlen(state->prompt) - 22 + state->line_length;
+    int line_width = strlen(state->prompt) - 22 + state->line_position + 1;
 
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1) {
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1 || w.ws_col == 0) {
         terminal_width = 80;
     } else {
         terminal_width = w.ws_col;
     }
 
     int rows = (line_width - 1) / terminal_width;
-    while (rows > 0) {
-        write(STDOUT_FILENO, CLEAR_LINE, 5);
-        write(STDOUT_FILENO, MOVE_UP, 4);
-        rows--;
+    if (line_width > 0 && line_width % terminal_width == 0) {
+        rows++;
     }
-    write(STDOUT_FILENO, CLEAR_LINE, 5);
+    if (rows > 0) {
+        fprintf(stdout, "\x1b[%dA", rows);
+    }
+    fputs(CLEAR_LINES, stdout);
 }
 
 static void reposition_cursor(repl_state_t *state) {
     if (state->line_position != state->line_length - 1) {
         printf("\x1b[%dD", state->line_length - state->line_position - 1);
-        fflush(stdout);
     }
 }
 
@@ -238,8 +239,7 @@ static void handle_key_input(repl_state_t *state, char c) {
     if (c >= 32 && c <= 126) {
         if (state->line_length + 2 >= state->line_bufsize) {
             if (!resize_line_buffer(state)) {
-                redraw_line(state);
-                reposition_cursor(state);
+                redraw_line(state);          
                 return;
             }
         }
@@ -251,8 +251,7 @@ static void handle_key_input(repl_state_t *state, char c) {
         state->current_line[state->line_position] = c;
         state->current_line[state->line_length] = '\0';
 
-        redraw_line(state);
-        reposition_cursor(state);
+        redraw_line(state);  
     }
 }
 
@@ -264,8 +263,7 @@ static void handle_backspace(repl_state_t *state) {
         memmove(state->current_line + state->line_position, state->current_line + state->line_position + 1, strlen(state->current_line) - state->line_position);
         state->line_position--;
 
-        redraw_line(state);
-        reposition_cursor(state);
+        redraw_line(state); 
     }
 }
 
@@ -382,8 +380,7 @@ static void handle_ctrl_y(repl_state_t *state) {
     int yanked_length = strlen(state->yanked_line);
     while (state->line_length + yanked_length + 2 >= state->line_bufsize) {
         if (!resize_line_buffer(state)) {
-            redraw_line(state);
-            reposition_cursor(state);
+            redraw_line(state);        
             return;
         }
     }
@@ -400,7 +397,6 @@ static void handle_ctrl_y(repl_state_t *state) {
     state->current_line[state->line_length] = '\0';
 
     redraw_line(state);
-    reposition_cursor(state);
 }
 
 static void handle_ctrl_u(repl_state_t *state) {
@@ -410,8 +406,7 @@ static void handle_ctrl_u(repl_state_t *state) {
 
     while (state->line_position + 2 > state->yanked_bufsize) {
         if (!resize_yanked_buffer(state)) {
-            redraw_line(state);
-            reposition_cursor(state);
+            redraw_line(state);      
             return;
         }
     }
@@ -429,7 +424,6 @@ static void handle_ctrl_u(repl_state_t *state) {
     state->line_length = length;
 
     redraw_line(state);
-    reposition_cursor(state);
 }
 
 static void handle_ctrl_k(repl_state_t *state) {
@@ -440,7 +434,6 @@ static void handle_ctrl_k(repl_state_t *state) {
     while (state->line_length - state->line_position > state->yanked_bufsize) {
         if (!resize_yanked_buffer(state)) {
             redraw_line(state);
-            reposition_cursor(state);
             return;
         }
     }
@@ -460,7 +453,6 @@ static void handle_ctrl_a(repl_state_t *state) {
     state->line_position = -1;
     clear_lines(state);
     redraw_line(state);
-    reposition_cursor(state);
 }
 
 static void handle_ctrl_e(repl_state_t *state) {
