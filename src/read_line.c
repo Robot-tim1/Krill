@@ -160,7 +160,7 @@ static void redraw_line(repl_state_t *state) {
 static void clear_lines(repl_state_t *state) {
     struct winsize w;
     int terminal_width;
-    int line_width = strlen(state->prompt) - 22 + state->line_position + 1;
+    int cursor_position = strlen(state->prompt) - 22 + state->line_position + 1;
 
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1 || w.ws_col == 0) {
         terminal_width = 80;
@@ -168,8 +168,8 @@ static void clear_lines(repl_state_t *state) {
         terminal_width = w.ws_col;
     }
 
-    int rows = (line_width - 1) / terminal_width;
-    if (line_width > 0 && line_width % terminal_width == 0) {
+    int rows = (cursor_position - 1) / terminal_width;
+    if (cursor_position > 0 && cursor_position % terminal_width == 0) {
         rows++;
     }
     if (rows > 0) {
