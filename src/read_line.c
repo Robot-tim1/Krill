@@ -9,6 +9,11 @@
 #include "history_queue.h"
 
 #define CLEAR_LINES "\r\x1b[J"
+#define MOVE_UP "\x1b[1A"
+#define MOVE_DOWN "\x1b[1B"
+#define MOVE_FAR_LEFT "\x1b[999D"
+#define MOVE_FAR_RIGHT "\x1b[999C"
+#define SCROLL_DOWN "\x1b[1S"
 
 static void handle_key_input(repl_state_t *state, char c);
 static void handle_backspace(repl_state_t *state);
@@ -107,7 +112,6 @@ char *krill_read_line(repl_state_t *state) {
             free(state->current_line);
             free(state->saved_line);
             free(state->yanked_line);
-            free(state->prompt);
             free_queue(state->history);
             
             exit(EXIT_SUCCESS);
@@ -160,7 +164,12 @@ static void redraw_line(repl_state_t *state) {
 static void clear_lines(repl_state_t *state) {
     struct winsize w;
     int terminal_width;
-    int cursor_position = strlen(state->prompt) - 22 + state->line_position + 1;
+    int cursor_position;
+    if (state->prompt[0] == '>' && state->prompt[1] == ' ' && state->prompt[2] == '\0') {
+        cursor_position = state->line_position + 3;
+    } else {
+        cursor_position = strlen(state->prompt) - 22 + state->line_position + 1;
+    }
 
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1 || w.ws_col == 0) {
         terminal_width = 80;
@@ -179,8 +188,61 @@ static void clear_lines(repl_state_t *state) {
 }
 
 static void reposition_cursor(repl_state_t *state) {
-    if (state->line_position != state->line_length - 1) {
-        printf("\x1b[%dD", state->line_length - state->line_position - 1);
+    struct winsize w;
+    int terminal_width;
+    int start_position;
+    if (state->prompt[0] == '>' && state->prompt[1] == ' ' && state->prompt[2] == '\0') {
+        start_position = state->line_length + 2;
+    } else {
+        start_position = strlen(state->prompt) - 22 + state->line_length;
+    }
+    int end_position = start_position - state->line_length + (state->line_position + 1);
+    int diff = start_position - end_position;
+
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1 || w.ws_col == 0) {
+        terminal_width = 80;
+    } else {
+        terminal_width = w.ws_col;
+    }
+
+    int extra = start_position % terminal_width;
+
+    if (extra) {
+        state->scrolled = false;
+    }
+
+    if (diff == 0) {
+        if (extra == 0) {
+            if (!state->scrolled) {
+                state->scrolled = true;
+                fputs(SCROLL_DOWN, stdout);
+                fputs(MOVE_FAR_LEFT, stdout);
+            } else {
+                fputs(MOVE_DOWN, stdout);
+                fputs(MOVE_FAR_LEFT, stdout);
+            }
+        }
+        return;
+    }
+
+    if (diff <= extra) {
+        printf("\x1b[%dD", diff);
+        return;
+    }
+
+    if (extra) {
+        fputs(MOVE_UP, stdout);
+        diff -= extra;
+    }
+
+    while (diff > terminal_width) {
+        fputs(MOVE_UP, stdout);
+        diff -= terminal_width;
+    }
+    fputs(MOVE_FAR_RIGHT, stdout);
+    diff--;
+    if (diff) {
+        printf("\x1b[%dD", diff);
     }
 }
 
@@ -358,17 +420,17 @@ static void handle_down_arrow(repl_state_t *state) {
 
 static void handle_right_arrow(repl_state_t *state) {
     if (state->current_line[state->line_position+1] != '\0') {
+        clear_lines(state);
         state->line_position++;
-        fputs("\x1b[C", stdout);
-        fflush(stdout);
+        redraw_line(state);
     }
 }
 
 static void handle_left_arrow(repl_state_t *state) {
     if (state->line_position != -1) {
+        clear_lines(state);
         state->line_position--;
-        fputs("\x1b[D", stdout);
-        fflush(stdout);
+        redraw_line(state);
     }
 }
 
