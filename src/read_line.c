@@ -505,13 +505,13 @@ static void handle_ctrl_k(repl_state_t *state) {
 }
 
 static void handle_ctrl_a(repl_state_t *state) {
-    state->line_position = -1;
     clear_lines(state);
+    state->line_position = -1;
     redraw_line(state);
 }
 
 static void handle_ctrl_e(repl_state_t *state) {
-    state->line_position = state->line_length - 1;
     clear_lines(state);
+    state->line_position = state->line_length - 1;
     redraw_line(state);
 }
