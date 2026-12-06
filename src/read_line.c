@@ -10,10 +10,7 @@
 
 #define CLEAR_LINES "\r\x1b[J"
 #define MOVE_UP "\x1b[1A"
-#define MOVE_DOWN "\x1b[1B"
-#define MOVE_FAR_LEFT "\x1b[999D"
 #define MOVE_FAR_RIGHT "\x1b[999C"
-#define SCROLL_DOWN "\x1b[1S"
 
 static void handle_key_input(repl_state_t *state, char c);
 static void handle_backspace(repl_state_t *state);
@@ -131,8 +128,8 @@ char *krill_read_line(repl_state_t *state) {
             handle_ctrl_e(state);
             break;
         case '\f':
-            printf("\033[H\033[2J%s%s", state->prompt, state->current_line);
-            fflush(stdout);
+            fputs("\033[H\033[2J", stdout);
+            redraw_line(state);
             break;
         case '\n':
         case '\r':
@@ -207,20 +204,9 @@ static void reposition_cursor(repl_state_t *state) {
 
     int extra = start_position % terminal_width;
 
-    if (extra) {
-        state->scrolled = false;
-    }
-
     if (diff == 0) {
         if (extra == 0) {
-            if (!state->scrolled) {
-                state->scrolled = true;
-                fputs(SCROLL_DOWN, stdout);
-                fputs(MOVE_FAR_LEFT, stdout);
-            } else {
-                fputs(MOVE_DOWN, stdout);
-                fputs(MOVE_FAR_LEFT, stdout);
-            }
+            fputs(" \r", stdout);
         }
         return;
     }

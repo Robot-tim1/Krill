@@ -87,7 +87,6 @@ void krill_loop(void) {
         .line_length = 0,
         .secondary = false,
         .add_space = false,
-        .scrolled = false
     };
 
     do {  
