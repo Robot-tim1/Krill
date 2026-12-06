@@ -21,6 +21,8 @@ static void handle_down_arrow(repl_state_t *state);
 static void handle_left_arrow(repl_state_t *state);
 static void handle_right_arrow(repl_state_t *state);
 
+static void handle_ctrl_c(repl_state_t *state);
+static void handle_ctrl_d(repl_state_t *state);
 static void handle_ctrl_y(repl_state_t *state);
 static void handle_ctrl_k(repl_state_t *state);
 static void handle_ctrl_u(repl_state_t *state);
@@ -95,22 +97,10 @@ char *krill_read_line(repl_state_t *state) {
             }
             break;
         case '\x03':
-            disable_raw_mode();
-            puts("^C");
-            
-            free(state->current_line);
-            free(state->saved_line); 
-            
+            handle_ctrl_c(state);            
             return NULL;
         case '\x04':
-            disable_raw_mode();
-            fputs("\n", stdout);
-            
-            free(state->current_line);
-            free(state->saved_line);
-            free(state->yanked_line);
-            free_queue(state->history);
-            
+            handle_ctrl_d(state);           
             exit(EXIT_SUCCESS);
         case '\x19':
             handle_ctrl_y(state);
@@ -285,7 +275,7 @@ static void downsize_yanked_buffer(repl_state_t *state) {
 
 static void handle_key_input(repl_state_t *state, char c) {
     if (c >= 32 && c <= 126) {
-        if (state->line_length + 2 >= state->line_bufsize) {
+        if (state->line_length + 3 >= state->line_bufsize) {
             if (!resize_line_buffer(state)) {
                 redraw_line(state);          
                 return;
@@ -361,7 +351,7 @@ static int handle_up_arrow(repl_state_t *state) {
         state->history_position++;
         char *history_line = queue_get(state->history, state->history_position);
         int history_length = strlen(history_line);
-        while (history_length + 1 >= state->line_bufsize) {
+        while (history_length + 3 >= state->line_bufsize) {
             if (!resize_line_buffer(state)) {
                 return 0;
             }
@@ -413,13 +403,47 @@ static void handle_left_arrow(repl_state_t *state) {
     }
 }
 
+static void handle_ctrl_c(repl_state_t *state) {
+    clear_lines(state);
+
+    state->line_position++;
+    state->current_line[state->line_position] = '^';
+    state->line_position++;
+    state->current_line[state->line_position] = 'C';
+    if (state->line_position + 1 > state->line_length) {
+        state->current_line[state->line_position+1] = '\0';
+    }
+
+    state->line_position = state->line_length - 1;
+    redraw_line(state);
+    
+    disable_raw_mode();
+    fputs("\n", stdout);
+    
+    free(state->current_line);
+    free(state->saved_line); 
+}
+
+static void handle_ctrl_d(repl_state_t *state) {
+    clear_lines(state);
+    state->line_position = state->line_length - 1;
+    redraw_line(state);
+    disable_raw_mode();
+    fputs("\n", stdout);
+    
+    free(state->current_line);
+    free(state->saved_line);
+    free(state->yanked_line);
+    free_queue(state->history);
+}
+
 static void handle_ctrl_y(repl_state_t *state) {
     if (state->yanked_line[0] == '\0') {
         return;
     }
     
     int yanked_length = strlen(state->yanked_line);
-    while (state->line_length + yanked_length + 2 >= state->line_bufsize) {
+    while (state->line_length + yanked_length + 3 >= state->line_bufsize) {
         if (!resize_line_buffer(state)) {
             redraw_line(state);        
             return;
