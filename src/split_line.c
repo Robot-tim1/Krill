@@ -42,8 +42,8 @@ char ***krill_split_line(repl_state_t *repl_state, const char *line) {
             .token_position = 0,
             .word_position = 0,
             .command_position = 0,
-            .is_double_quoted = 0,
-            .is_single_quoted = 0
+            .is_double_quoted = false,
+            .is_single_quoted = false
     };
 
     if (!krill_parse_line(&state, line)) {
@@ -171,7 +171,7 @@ static int krill_parse_line(token_state_t *state, const char *line) {
     while (line[line_position] != '\0') {
         if (line[line_position] == '"' && !state->is_single_quoted) {
             if (state->is_double_quoted) {
-                state->is_double_quoted = 0;
+                state->is_double_quoted = false;
                 if (!state->token) {
                     state->token = malloc(state->token_bufsize);
                     if (!state->token) {
@@ -183,7 +183,7 @@ static int krill_parse_line(token_state_t *state, const char *line) {
                     }
                 }
             } else {
-                state->is_double_quoted = 1;
+                state->is_double_quoted = true;
             }
             line_position++;
             continue;
@@ -191,7 +191,7 @@ static int krill_parse_line(token_state_t *state, const char *line) {
 
         if (line[line_position] == '\'' && !state->is_double_quoted) {
             if (state->is_single_quoted) {
-                state->is_single_quoted = 0;
+                state->is_single_quoted = false;
                 if (!state->token) {
                     state->token = malloc(state->token_bufsize);
                     if (!state->token) {
@@ -203,7 +203,7 @@ static int krill_parse_line(token_state_t *state, const char *line) {
                     }
                 }
             } else {
-                state->is_single_quoted = 1;
+                state->is_single_quoted = true;
             }
             line_position++;
             continue;

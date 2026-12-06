@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 typedef struct TokenState {
     char *token;
     char **tokens;
@@ -7,11 +9,11 @@ typedef struct TokenState {
     int word_position;
     int token_position;
     int command_position;
-    int is_double_quoted;
-    int is_single_quoted;
     int token_bufsize;
     int tokens_bufsize;
     int command_bufsize;
+    bool is_double_quoted;
+    bool is_single_quoted;
 } token_state_t;
 
 typedef struct ReplState repl_state_t;
