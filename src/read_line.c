@@ -30,6 +30,9 @@ static void handle_ctrl_u(repl_state_t *state);
 static void handle_ctrl_a(repl_state_t *state);
 static void handle_ctrl_e(repl_state_t *state);
 
+static void handle_alt_b(repl_state_t *state);
+static void handle_alt_f(repl_state_t *state);
+
 static int read_byte_with_timeout(int fd, char *buf, int timeout_ms);
 
 static void redraw_line(repl_state_t *state);
@@ -79,25 +82,34 @@ char *krill_read_line(repl_state_t *state) {
         case '\033':
 
             if (read_byte_with_timeout(STDIN_FILENO, &seq[0], 50) != 1) continue;
-            if (read_byte_with_timeout(STDIN_FILENO, &seq[1], 50) != 1) continue;
+            if (read_byte_with_timeout(STDIN_FILENO, &seq[1], 50) == -1) continue;
 
             if (seq[0] == '[') {
-                switch (seq[1])
-                {
-                case 'A':
-                    status = handle_up_arrow(state);
-                    break;
-                case 'B':
-                    handle_down_arrow(state);
-                    break;
-                case 'C':
-                    move_cursor_right(state);    
-                    break;
-                case 'D':
-                    move_cursor_left(state);
-                    break;
+                switch (seq[1]) {
+                    case 'A':
+                        status = handle_up_arrow(state);
+                        break;
+                    case 'B':
+                        handle_down_arrow(state);
+                        break;
+                    case 'C':
+                        move_cursor_right(state);    
+                        break;
+                    case 'D':
+                        move_cursor_left(state);
+                        break;
                 }
             }
+
+            switch (seq[0]) {
+                case 'b':
+                    handle_alt_b(state);
+                    break;
+                case 'f':
+                    handle_alt_f(state);
+                    break;
+            }
+
             break;
         case '\x03':
             handle_ctrl_c(state);            
@@ -543,5 +555,55 @@ static void handle_ctrl_a(repl_state_t *state) {
 static void handle_ctrl_e(repl_state_t *state) {
     clear_lines(state);
     state->line_position = state->line_length - 1;
+    redraw_line(state);
+}
+
+static void handle_alt_b(repl_state_t *state) {
+    if (state->line_position == -1) {
+        return;
+    }
+
+    clear_lines(state);
+    
+    bool found_word = false;
+    while (true) {
+        if (state->line_position == -1) {
+            break;
+        }
+
+        if (!found_word && state->current_line[state->line_position] != ' ') {
+            found_word = true;
+        }
+
+        if (found_word && state->current_line[state->line_position] == ' ') {
+            break;
+        }
+        state->line_position--;
+    }
+    redraw_line(state);
+}
+
+static void handle_alt_f(repl_state_t *state) {
+    if (state->line_position + 1 >= state->line_length) {
+        return;
+    }
+
+    clear_lines(state);
+    
+    bool found_word = false;
+    while (true) {
+        if (state->line_position + 1 >= state->line_length) {
+            break;
+        }
+
+        if (!found_word && state->current_line[state->line_position+1] != ' ') {
+            found_word = true;
+        }
+
+        if (found_word && state->current_line[state->line_position+1] == ' ') {
+            break;
+        }
+        state->line_position++;
+    }
     redraw_line(state);
 }
