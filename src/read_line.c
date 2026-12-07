@@ -18,8 +18,8 @@ static char *handle_enter(repl_state_t *state);
 
 static int handle_up_arrow(repl_state_t *state);
 static void handle_down_arrow(repl_state_t *state);
-static void handle_left_arrow(repl_state_t *state);
-static void handle_right_arrow(repl_state_t *state);
+static void move_cursor_left(repl_state_t *state);
+static void move_cursor_right(repl_state_t *state);
 
 static void handle_ctrl_c(repl_state_t *state);
 static void handle_ctrl_d(repl_state_t *state);
@@ -88,10 +88,10 @@ char *krill_read_line(repl_state_t *state) {
                     handle_down_arrow(state);
                     break;
                 case 'C':
-                    handle_right_arrow(state);    
+                    move_cursor_right(state);    
                     break;
                 case 'D':
-                    handle_left_arrow(state);
+                    move_cursor_left(state);
                     break;
                 }
             }
@@ -110,6 +110,12 @@ char *krill_read_line(repl_state_t *state) {
             break;
         case '\x0B':
             handle_ctrl_k(state);
+            break;
+        case '\x02':
+            move_cursor_left(state);
+            break;
+        case '\x06':
+            move_cursor_right(state);
             break;
         case '\x01':
             handle_ctrl_a(state);
@@ -387,7 +393,7 @@ static void handle_down_arrow(repl_state_t *state) {
     }
 }
 
-static void handle_right_arrow(repl_state_t *state) {
+static void move_cursor_right(repl_state_t *state) {
     if (state->current_line[state->line_position+1] != '\0') {
         clear_lines(state);
         state->line_position++;
@@ -395,7 +401,7 @@ static void handle_right_arrow(repl_state_t *state) {
     }
 }
 
-static void handle_left_arrow(repl_state_t *state) {
+static void move_cursor_left(repl_state_t *state) {
     if (state->line_position != -1) {
         clear_lines(state);
         state->line_position--;
