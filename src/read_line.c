@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <poll.h>
 
 #include "read_line.h"
 #include "terminal_mode.h"
@@ -28,6 +29,8 @@ static void handle_ctrl_k(repl_state_t *state);
 static void handle_ctrl_u(repl_state_t *state);
 static void handle_ctrl_a(repl_state_t *state);
 static void handle_ctrl_e(repl_state_t *state);
+
+static int read_byte_with_timeout(int fd, char *buf, int timeout_ms);
 
 static void redraw_line(repl_state_t *state);
 static void clear_lines(repl_state_t *state);
@@ -75,8 +78,8 @@ char *krill_read_line(repl_state_t *state) {
         {
         case '\033':
 
-            if (read(STDIN_FILENO, &seq[0], 1) != 1) continue;
-            if (read(STDIN_FILENO, &seq[1], 1) != 1) continue;
+            if (read_byte_with_timeout(STDIN_FILENO, &seq[0], 50) != 1) continue;
+            if (read_byte_with_timeout(STDIN_FILENO, &seq[1], 50) != 1) continue;
 
             if (seq[0] == '[') {
                 switch (seq[1])
@@ -226,6 +229,17 @@ static void reposition_cursor(repl_state_t *state) {
     if (diff) {
         printf("\x1b[%dD", diff);
     }
+}
+
+static int read_byte_with_timeout(int fd, char *buf, int timeout_ms) {
+    struct pollfd pfd = { .fd = fd, .events = POLLIN };
+    
+    int ret = poll(&pfd, 1, timeout_ms);
+    if (ret <= 0) {
+        return ret;
+    }
+
+    return read(fd, buf, 1);
 }
 
 static int resize_line_buffer(repl_state_t *state) {
