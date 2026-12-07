@@ -1,7 +1,7 @@
 # Compiler and flags
 CC      := gcc
-CFLAGS  := -std=gnu17 -Wall -Wextra -Wimplicit-function-declaration -Iinclude -g
-LDFLAGS :=
+CFLAGS  := -std=gnu17 -Wall -Wextra -Wimplicit-function-declaration -Iinclude -fsanitize=address,undefined -g
+LDFLAGS := -fsanitize=address,undefined
 
 # Directories
 SRC_DIR := src
