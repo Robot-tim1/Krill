@@ -9,7 +9,7 @@
 
 #include "commands.h"
 
-static int krill_launch(command_state_t *state, char **args);
+static int krill_launch(command_state_t *state, command_t *command);
 static int krill_cd(char **args);
 static int krill_help(char **args);
 static int krill_exit(char **args);
@@ -70,7 +70,6 @@ int krill_execute(command_t **commands) {
     };
 
     for (i = 0; commands[i] != NULL; i++) {
-        char **args = commands[i]->tokens;
         state.is_builtin = false;
 
         if (pipe(state.fd) == -1) {
@@ -85,14 +84,14 @@ int krill_execute(command_t **commands) {
         }
 
         for (int j = 0; j < krill_num_builtins(); j++) {
-            if (strcmp(args[0], builtin_str[j]) == 0) {
+            if (strcmp(commands[i]->tokens[0], builtin_str[j]) == 0) {
                 state.is_builtin = true;
                 break;
             }
         }
 
         state.is_last_command = commands[i+1] == NULL;
-        if (!krill_launch(&state, args)) {
+        if (!krill_launch(&state, commands[i])) {
             if (state.in_fd != STDIN_FILENO) {
                 close(state.in_fd);
             }
@@ -138,7 +137,7 @@ void set_foreground_group(pid_t pid) {
     }
 }
 
-static int krill_launch(command_state_t *state, char **args) {
+static int krill_launch(command_state_t *state, command_t *command) {
     pid_t pid = fork();
     if (pid == 0) {
         if (state->in_fd != STDIN_FILENO) {
@@ -178,13 +177,13 @@ static int krill_launch(command_state_t *state, char **args) {
         
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
-                if (strcmp(args[0], builtin_str[i]) == 0) {
-                    builtin_func[i](args);
+                if (strcmp(command->tokens[0], builtin_str[i]) == 0) {
+                    builtin_func[i](command->tokens);
                     break;
                 }
             }
         } else {
-            if (execvp(args[0], args) == -1) {
+            if (execvp(command->tokens[0], command->tokens) == -1) {
                 perror("Krill");
             }
         }
