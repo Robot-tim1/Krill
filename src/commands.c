@@ -31,14 +31,14 @@ int krill_num_builtins() {
   return sizeof(builtin_str) / sizeof(char *);
 }
 
-int krill_execute(char ***commands) {
-    if (commands[0][0] == NULL) {
+int krill_execute(command_t **commands) {
+    if (commands[0]->tokens[0] == NULL) {
         return 1;
     }
 
     int i;
     if (commands[1] == NULL) {
-        char **args = commands[0];
+        char **args = commands[0]->tokens;
         for (i = 0; i < krill_num_builtins(); i++) {
             if (strcmp(args[0], builtin_str[i]) == 0) {
                 return builtin_func[i](args);
@@ -70,7 +70,7 @@ int krill_execute(char ***commands) {
     };
 
     for (i = 0; commands[i] != NULL; i++) {
-        char **args = commands[i];
+        char **args = commands[i]->tokens;
         state.is_builtin = false;
 
         if (pipe(state.fd) == -1) {

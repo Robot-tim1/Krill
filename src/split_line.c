@@ -14,27 +14,34 @@ static int handle_pipe(token_state_t *state);
 static int add_token(token_state_t *state);
 static void free_token_state(token_state_t *state);
 
-char ***krill_split_line(repl_state_t *repl_state, const char *line) {
+command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
     char **tokens = malloc(TOK_BUFSIZE * sizeof(char *));
-
     if (!tokens) {
         fprintf(stderr, "Krill: allocation error\n");
         return NULL;
     }
     tokens[0] = NULL;
 
-    char ***commands = malloc(TOK_BUFSIZE * sizeof(char **));
+    command_t *command = malloc(sizeof(command_t));
+    if (!command) {
+        fprintf(stderr, "Krill: allocation error\n");
+        free(tokens);
+        return NULL;
+    }
+    command->tokens = tokens;
 
+    command_t **commands = malloc(TOK_BUFSIZE * sizeof(command_t *));
     if (!commands) {
         fprintf(stderr, "Krill: allocation error\n");
         free(tokens);
+        free(command);
         return NULL;
     }
     commands[0] = NULL;
 
     token_state_t state = {
             .token = NULL,
-            .tokens = tokens,
+            .command = command,
             .commands = commands,
             .token_bufsize = TOK_BUFSIZE,
             .tokens_bufsize = TOK_BUFSIZE,
@@ -82,12 +89,12 @@ char ***krill_split_line(repl_state_t *repl_state, const char *line) {
 
     if (state.token) {
         state.token[state.token_position] = '\0';
-        state.tokens[state.word_position] = state.token;
+        state.command->tokens[state.word_position] = state.token;
         state.word_position++;
     }
 
-    state.tokens[state.word_position] = NULL;
-    state.commands[state.command_position] = state.tokens;
+    state.command->tokens[state.word_position] = NULL;
+    state.commands[state.command_position] = state.command;
     state.commands[state.command_position+1] = NULL;
     return state.commands;
 }
@@ -96,17 +103,20 @@ static void free_token_state(token_state_t *state) {
     if (state->token) {
         free(state->token);
     }
-    if (state->tokens) {
-        for (int i = 0; state->tokens[i] != NULL; i++) {
-            free(state->tokens[i]);
+    if (state->command) {
+        for (int i = 0; state->command->tokens[i] != NULL; i++) {
+            free(state->command->tokens[i]);
         }
-        free(state->tokens);
+        free(state->command->tokens);  
+        free(state->command);
     }
     for (int i = 0; state->commands[i] != NULL; i++) {
-        for (int j = 0; state->commands[i][j] != NULL; j++) {
-            free(state->commands[i][j]);
+        command_t *command = state->commands[i];
+        for (int j = 0; command->tokens[j] != NULL; j++) {
+            free(command->tokens[j]);
         }
-        free(state->commands[i]);
+        free(command->tokens);
+        free(command);
     }
     free(state->commands);
 }
@@ -257,9 +267,9 @@ static int krill_parse_line(token_state_t *state, const char *line) {
 static int add_token(token_state_t *state) {
     state->token[state->token_position] = '\0';
     
-    state->tokens[state->word_position] = state->token;
+    state->command->tokens[state->word_position] = state->token;
     state->word_position++;
-    state->tokens[state->word_position] = NULL;
+    state->command->tokens[state->word_position] = NULL;
 
     state->token = NULL;
     state->token_position = 0;
@@ -267,13 +277,13 @@ static int add_token(token_state_t *state) {
 
     if (state->word_position + 1 >= state->tokens_bufsize) {
         state->tokens_bufsize += TOK_BUFSIZE;
-        char **temp = realloc(state->tokens, state->tokens_bufsize * sizeof(char *));
+        char **temp = realloc(state->command->tokens, state->tokens_bufsize * sizeof(char *));
 
         if (!temp) {
             fprintf(stderr, "Krill: allocation error\n");
             return 0;
         }
-        state->tokens = temp;
+        state->command->tokens = temp;
     }
     return 1;
 }
@@ -285,20 +295,20 @@ static int handle_pipe(token_state_t *state) {
         }
     }
 
-    if (state->tokens[0] == NULL) {
+    if (state->command->tokens[0] == NULL) {
         fprintf(stderr, "Krill: syntax error near unexpected token `|'\n");
         return 0;
     }
 
-    state->commands[state->command_position] = state->tokens;
+    state->commands[state->command_position] = state->command;
     state->command_position++;
     state->commands[state->command_position] = NULL;
     
-    state->tokens = NULL;
+    state->command = NULL;
 
     if (state->command_position + 1 >= state->command_bufsize) {
         state->command_bufsize += TOK_BUFSIZE;
-        char ***temp = realloc(state->commands, state->command_bufsize * sizeof(char **));
+        command_t **temp = realloc(state->commands, state->command_bufsize * sizeof(command_t *));
 
         if (!temp) {
             fprintf(stderr, "Krill: allocation error\n");
@@ -317,6 +327,14 @@ static int handle_pipe(token_state_t *state) {
         return 0;
     }
 
-    state->tokens = tokens;
+    command_t *command = malloc(sizeof(command_t));
+    if (!command) {
+        fprintf(stderr, "Krill: allocation error\n");
+        free(tokens);
+        return 0;
+    }
+    command->tokens = tokens;
+    state->command = command;
+
     return 1;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "split_line.h"
 
 typedef struct CommandState {
     pid_t *child_pids;
@@ -13,5 +14,5 @@ typedef struct CommandState {
     bool first_interrupt;
 } command_state_t;
 
-int krill_execute(char ***commands);
+int krill_execute(command_t **commands);
 void set_foreground_group(pid_t pid);

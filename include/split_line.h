@@ -2,10 +2,24 @@
 
 #include <stdbool.h>
 
+typedef enum Redirection {
+    REDIRECTION_OUT = 1,
+    REDIRECTION_APPEND,
+    REDIRECTION_IN,
+    REDIRECTION_ERROR_OUT,
+    REDIRECTION_ERROR_APPEND,
+} redirection_t;
+
+typedef struct Command {
+    char **tokens;
+    char *filename;
+    redirection_t redirection;
+} command_t;
+
 typedef struct TokenState {
     char *token;
-    char **tokens;
-    char ***commands;
+    command_t *command;
+    command_t **commands;
     int word_position;
     int token_position;
     int command_position;
@@ -18,4 +32,4 @@ typedef struct TokenState {
 
 typedef struct ReplState repl_state_t;
 
-char ***krill_split_line(repl_state_t *repl_state, const char *line);
+command_t **krill_split_line(repl_state_t *repl_state, const char *line);

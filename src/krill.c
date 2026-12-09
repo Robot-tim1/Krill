@@ -23,7 +23,7 @@
 
 void krill_loop(void) {
     char *line;
-    char ***commands;
+    command_t **commands;
     int status = 1;
     char hostname[256];
 
@@ -117,10 +117,12 @@ void krill_loop(void) {
 
         free(line);
         for (int i = 0; commands[i] != NULL; i++) {
-            for (int j = 0; commands[i][j] != NULL; j++) {
-                free(commands[i][j]);
+            command_t *command = commands[i];
+            for (int j = 0; command->tokens[j] != NULL; j++) {
+                free(command->tokens[j]);
             }
-            free(commands[i]);
+            free(command->tokens);
+            free(command);
         }
         free(commands);
         free(repl_state.prompt);
