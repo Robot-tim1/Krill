@@ -8,8 +8,7 @@
 #define TOK_BUFSIZE 64
 
 static int krill_parse_line(token_state_t *state, const char *line);
-static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state);
-static int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state);
+static int krill_continue_prompt(token_state_t *state, repl_state_t *repl_state);
 static int handle_pipe(token_state_t *state);
 static int add_token(token_state_t *state);
 static void free_token_state(token_state_t *state);
@@ -64,19 +63,8 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
         repl_state->secondary = true;
         bool has_error = false;
         
-        while (state.is_double_quoted || state.is_single_quoted || (!state.token && state.word_position == 0 && state.command_position != 0)) {
-            if (state.is_double_quoted || state.is_single_quoted) {
-                if (!krill_continue_quotes(&state, repl_state)) {
-                    has_error = true;
-                    break;
-                }
-            }
-            if (!state.token && state.word_position == 0 && state.command_position != 0) {
-                if (!krill_continue_pipe(&state, repl_state)) {
-                    has_error = true;
-                    break;
-                }
-            }
+        if (!krill_continue_prompt(&state, repl_state)) {
+            has_error = true;
         }
         
         repl_state->secondary = false;
@@ -121,45 +109,10 @@ static void free_token_state(token_state_t *state) {
     free(state->commands);
 }
 
-static int krill_continue_quotes(token_state_t *state, repl_state_t *repl_state) {
+static int krill_continue_prompt(token_state_t *state, repl_state_t *repl_state) {
     char *line;
-    repl_state->add_space = true;
 
-    if (!state->token) {
-        state->token = malloc(state->token_bufsize);
-        if (!state->token) {
-            fprintf(stderr, "Krill: allocation error\n");
-            return 0;
-        }
-    }
-
-    state->token[state->token_position] = ' ';
-    state->token_position++;
-    while (state->is_double_quoted || state->is_single_quoted) {
-        line = krill_read_line(repl_state);
-        if (!line) {
-            return 0;
-        }
-        if (!krill_parse_line(state, line)) {
-            free(line);
-            return 0;
-        }
-        if ((state->is_double_quoted || state->is_single_quoted) && line[0] != '\0') {
-            state->token[state->token_position] = ' ';
-            state->token_position++;
-        }
-        free(line);
-    }
-
-    repl_state->add_space = false;
-    return 1;
-}
-
-static int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state) {
-    char *line;
-    repl_state->add_space = true;
-
-    while (!state->token && state->word_position == 0 && state->command_position != 0) {
+    while (state->is_double_quoted || state->is_single_quoted || (!state->token && state->word_position == 0 && state->command_position != 0)) {
         line = krill_read_line(repl_state);
         if (!line) {
             return 0;
@@ -170,8 +123,6 @@ static int krill_continue_pipe(token_state_t *state, repl_state_t *repl_state) {
         }
         free(line);
     }
-
-    repl_state->add_space = false;
     return 1;
 }
 

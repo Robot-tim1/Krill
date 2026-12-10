@@ -85,7 +85,6 @@ void krill_loop(void) {
         .history_position = -1,
         .line_length = 0,
         .secondary = false,
-        .add_space = false,
     };
 
     do {  
