@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,8 +14,6 @@
 #include "commands.h"
 #include "read_line.h"
 #include "history_queue.h"
-
-#define _GNU_SOURCE
 
 #define MAX_PATH 4096
 
