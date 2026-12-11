@@ -13,6 +13,7 @@ static int handle_pipe(token_state_t *state);
 static int add_token(token_state_t *state);
 static int handle_double_quotes(token_state_t *state);
 static int handle_single_quotes(token_state_t *state);
+static void set_redirection_file(token_state_t *state);
 static void free_token_state(token_state_t *state);
 
 command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
@@ -30,6 +31,7 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
         return NULL;
     }
     command->tokens = tokens;
+    command->filename = NULL;
 
     command_t **commands = malloc(TOK_BUFSIZE * sizeof(command_t *));
     if (!commands) {
@@ -51,7 +53,8 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
             .word_position = 0,
             .command_position = 0,
             .is_double_quoted = false,
-            .is_single_quoted = false
+            .is_single_quoted = false,
+            .redirection_parse = false
     };
 
     if (!krill_parse_line(&state, line)) {
@@ -59,7 +62,7 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
         return NULL;
     }
 
-    if (state.is_double_quoted || state.is_single_quoted || (!state.token && state.word_position == 0 && state.command_position != 0)) {
+    if (state.is_double_quoted || state.is_single_quoted || (!state.token && state.redirection_parse) || (!state.token && state.word_position == 0 && state.command_position != 0)) {
         char *temp = repl_state->prompt;
         repl_state->prompt = "> ";
         repl_state->secondary = true;
@@ -78,9 +81,13 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
     }
 
     if (state.token) {
-        state.token[state.token_position] = '\0';
-        state.command->tokens[state.word_position] = state.token;
-        state.word_position++;
+        if (state.redirection_parse) {
+            set_redirection_file(&state);
+        } else {
+            state.token[state.token_position] = '\0';
+            state.command->tokens[state.word_position] = state.token;
+            state.word_position++;
+        }
     }
 
     state.command->tokens[state.word_position] = NULL;
@@ -97,6 +104,9 @@ static void free_token_state(token_state_t *state) {
         for (int i = 0; state->command->tokens[i] != NULL; i++) {
             free(state->command->tokens[i]);
         }
+        if (state->command->filename) {
+            free(state->command->filename);
+        }
         free(state->command->tokens);  
         free(state->command);
     }
@@ -104,6 +114,9 @@ static void free_token_state(token_state_t *state) {
         command_t *command = state->commands[i];
         for (int j = 0; command->tokens[j] != NULL; j++) {
             free(command->tokens[j]);
+        }
+        if (command->filename) {
+            free(command->filename);
         }
         free(command->tokens);
         free(command);
@@ -114,15 +127,17 @@ static void free_token_state(token_state_t *state) {
 static int krill_continue_prompt(token_state_t *state, repl_state_t *repl_state) {
     char *line;
 
-    while (state->is_double_quoted || state->is_single_quoted || (!state->token && state->word_position == 0 && state->command_position != 0)) {
+    while (state->is_double_quoted || state->is_single_quoted || (!state->token && state->redirection_parse) || (!state->token && state->word_position == 0 && state->command_position != 0)) {
         line = krill_read_line(repl_state);
         if (!line) {
             return 0;
         }
+        
         if (!krill_parse_line(state, line)) {
             free(line);
             return 0;
         }
+
         free(line);
     }
     return 1;
@@ -153,6 +168,10 @@ static int krill_parse_line(token_state_t *state, const char *line) {
             if (!state->token) {
                 continue;
             }
+            if (state->redirection_parse) {
+                set_redirection_file(state);
+                continue;
+            }
             if (!add_token(state)) {
                 return 0;
             }
@@ -162,6 +181,53 @@ static int krill_parse_line(token_state_t *state, const char *line) {
         if (line[line_position] == '|' && !state->is_double_quoted && !state->is_single_quoted) {
             line_position++;
             if (!handle_pipe(state)) {
+                return 0;
+            }
+            continue;
+        }
+
+        if (line[line_position] == '>' && !state->is_double_quoted && !state->is_single_quoted) {
+            line_position++;
+            state->redirection_parse = true;
+            if (line[line_position] == '>') {
+                line_position++;
+                state->command->redirection = REDIRECTION_APPEND;
+                if (line[line_position] == '>') {
+                    fprintf(stderr, "Krill: syntax error near unexpected token `>'\n");
+                    return 0;
+                }
+            } else {
+                state->command->redirection = REDIRECTION_OUT;
+            }
+            continue;
+        }
+
+        if (line[line_position] == '2' && line[line_position+1] == '>' && !state->is_double_quoted && !state->is_single_quoted) {
+            line_position += 2;
+            state->redirection_parse = true;
+            if (line[line_position] == '>') {
+                line_position++;
+                state->command->redirection = REDIRECTION_ERROR_APPEND;
+                if (line[line_position] == '>') {
+                    fprintf(stderr, "Krill: syntax error near unexpected token `>'\n");
+                    return 0;
+                }
+            } else {
+                state->command->redirection = REDIRECTION_ERROR_OUT;
+            }
+            continue;
+        }
+
+        if (line[line_position] == '<' && !state->is_double_quoted && !state->is_single_quoted) {
+            line_position++;
+            state->redirection_parse = true;
+            state->command->redirection = REDIRECTION_IN;
+            if (line[line_position] == '>') {
+                fprintf(stderr, "Krill: syntax error near unexpected token `>'\n");
+                return 0;
+            }
+            if (line[line_position] == '<') {
+                fprintf(stderr, "Krill: syntax error near unexpected token `<'\n");
                 return 0;
             }
             continue;
@@ -209,6 +275,7 @@ static int handle_double_quotes(token_state_t *state) {
     } else {
         state->is_double_quoted = true;
     }
+    return 1;
 }
 
 static int handle_single_quotes(token_state_t *state) {
@@ -227,6 +294,7 @@ static int handle_single_quotes(token_state_t *state) {
     } else {
         state->is_single_quoted = true;
     }
+    return 1;
 }
 
 static int add_token(token_state_t *state) {
@@ -253,14 +321,32 @@ static int add_token(token_state_t *state) {
     return 1;
 }
 
+static void set_redirection_file(token_state_t *state) {
+    if (state->command->filename) {
+        free(state->command->filename);
+    }
+    
+    state->token[state->token_position] = '\0';
+
+    state->command->filename = state->token;
+
+    state->token = NULL;
+    state->token_position = 0;
+    state->token_bufsize = TOK_BUFSIZE;
+
+    state->redirection_parse = false;
+}
+
 static int handle_pipe(token_state_t *state) {
     if (state->token) {
-        if (!add_token(state)) {
+        if (state->redirection_parse) {
+            set_redirection_file(state);
+        } else if (!add_token(state)) {
             return 0;
         }
     }
 
-    if (state->command->tokens[0] == NULL) {
+    if (state->command->tokens[0] == NULL || state->redirection_parse) {
         fprintf(stderr, "Krill: syntax error near unexpected token `|'\n");
         return 0;
     }
@@ -299,6 +385,7 @@ static int handle_pipe(token_state_t *state) {
         return 0;
     }
     command->tokens = tokens;
+    command->filename = NULL;
     state->command = command;
 
     return 1;

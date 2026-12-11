@@ -120,6 +120,9 @@ void krill_loop(void) {
             for (int j = 0; command->tokens[j] != NULL; j++) {
                 free(command->tokens[j]);
             }
+            if (command->filename) {
+                free(command->filename);
+            }
             free(command->tokens);
             free(command);
         }

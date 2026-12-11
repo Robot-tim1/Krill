@@ -28,6 +28,7 @@ typedef struct TokenState {
     int command_bufsize;
     bool is_double_quoted;
     bool is_single_quoted;
+    bool redirection_parse;
 } token_state_t;
 
 typedef struct ReplState repl_state_t;
