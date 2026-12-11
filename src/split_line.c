@@ -11,6 +11,8 @@ static int krill_parse_line(token_state_t *state, const char *line);
 static int krill_continue_prompt(token_state_t *state, repl_state_t *repl_state);
 static int handle_pipe(token_state_t *state);
 static int add_token(token_state_t *state);
+static int handle_double_quotes(token_state_t *state);
+static int handle_single_quotes(token_state_t *state);
 static void free_token_state(token_state_t *state);
 
 command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
@@ -131,42 +133,18 @@ static int krill_parse_line(token_state_t *state, const char *line) {
 
     while (line[line_position] != '\0') {
         if (line[line_position] == '"' && !state->is_single_quoted) {
-            if (state->is_double_quoted) {
-                state->is_double_quoted = false;
-                if (!state->token) {
-                    state->token = malloc(state->token_bufsize);
-                    if (!state->token) {
-                        fprintf(stderr, "Krill: allocation error\n");
-                        return 0;
-                    }
-                    if (!add_token(state)) {
-                        return 0;
-                    }
-                }
-            } else {
-                state->is_double_quoted = true;
-            }
             line_position++;
+            if (!handle_double_quotes(state)) {
+                return 0;
+            }
             continue;
         }
 
         if (line[line_position] == '\'' && !state->is_double_quoted) {
-            if (state->is_single_quoted) {
-                state->is_single_quoted = false;
-                if (!state->token) {
-                    state->token = malloc(state->token_bufsize);
-                    if (!state->token) {
-                        fprintf(stderr, "Krill: allocation error\n");
-                        return 0;
-                    }
-                    if (!add_token(state)) {
-                        return 0;
-                    }
-                }
-            } else {
-                state->is_single_quoted = true;
-            }
             line_position++;
+            if (!handle_single_quotes(state)) {
+                return 0;
+            }
             continue;
         }
 
@@ -213,6 +191,42 @@ static int krill_parse_line(token_state_t *state, const char *line) {
         }
     }
     return 1;
+}
+
+static int handle_double_quotes(token_state_t *state) {
+    if (state->is_double_quoted) {
+        state->is_double_quoted = false;
+        if (!state->token) {
+            state->token = malloc(state->token_bufsize);
+            if (!state->token) {
+                fprintf(stderr, "Krill: allocation error\n");
+                return 0;
+            }
+            if (!add_token(state)) {
+                return 0;
+            }
+        }
+    } else {
+        state->is_double_quoted = true;
+    }
+}
+
+static int handle_single_quotes(token_state_t *state) {
+    if (state->is_single_quoted) {
+        state->is_single_quoted = false;
+        if (!state->token) {
+            state->token = malloc(state->token_bufsize);
+            if (!state->token) {
+                fprintf(stderr, "Krill: allocation error\n");
+                return 0;
+            }
+            if (!add_token(state)) {
+                return 0;
+            }
+        }
+    } else {
+        state->is_single_quoted = true;
+    }
 }
 
 static int add_token(token_state_t *state) {
