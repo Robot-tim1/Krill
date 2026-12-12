@@ -199,6 +199,9 @@ static int krill_parse_line(token_state_t *state, const char *line) {
             } else {
                 state->command->redirection = REDIRECTION_OUT;
             }
+            if (state->token) {
+                add_token(state);
+            }
             continue;
         }
 
@@ -215,6 +218,9 @@ static int krill_parse_line(token_state_t *state, const char *line) {
             } else {
                 state->command->redirection = REDIRECTION_ERROR_OUT;
             }
+            if (state->token) {
+                add_token(state);
+            }
             continue;
         }
 
@@ -229,6 +235,9 @@ static int krill_parse_line(token_state_t *state, const char *line) {
             if (line[line_position] == '<') {
                 fprintf(stderr, "Krill: syntax error near unexpected token `<'\n");
                 return 0;
+            }
+            if (state->token) {
+                add_token(state);
             }
             continue;
         }
