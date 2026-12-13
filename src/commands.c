@@ -174,6 +174,40 @@ static int krill_launch(command_state_t *state, command_t *command) {
             perror("Krill: sigaction");
             _exit(EXIT_FAILURE);
         }
+
+        int fd = -2;
+        int redirection_fd = -1;
+        switch (command->redirection) {
+            case REDIRECTION_OUT:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+                redirection_fd = STDOUT_FILENO;
+                break;
+            case REDIRECTION_APPEND:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
+                redirection_fd = STDOUT_FILENO;
+                break;
+            case REDIRECTION_ERROR_OUT:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+                redirection_fd = STDERR_FILENO;
+                break;
+            case REDIRECTION_ERROR_APPEND:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
+                redirection_fd = STDERR_FILENO;
+                break;
+            case REDIRECTION_IN:
+                fd = open(command->filename, O_RDONLY, 0644);
+                redirection_fd = STDIN_FILENO;
+                break;
+        }
+        if (fd == -1) {
+            fprintf(stderr, "Krill: %s: %s\n", command->filename, strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+
+        if (fd >= 0) {
+            dup2(fd, redirection_fd);
+            close(fd);
+        }
         
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
