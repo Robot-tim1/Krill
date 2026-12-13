@@ -218,7 +218,7 @@ static int krill_launch(command_state_t *state, command_t *command) {
             }
         } else {
             if (execvp(command->tokens[0], command->tokens) == -1) {
-                perror("Krill");
+                fprintf(stderr, "%s: command not found\n", command->tokens[0]);
             }
         }
         _exit(EXIT_FAILURE);
@@ -257,11 +257,18 @@ static int krill_launch(command_state_t *state, command_t *command) {
 static int krill_cd(char **args) {
     if (args[1] == NULL) {
         fprintf(stderr, "Krill: expected argument to \"cd\"\n");
-    } else {
-        if (chdir(args[1]) != 0) {
-            perror("Krill");
-        }
+        return 1;
     }
+
+    if (args[2] != NULL) {
+        fprintf(stderr, "Krill: cd: too many arguments\n");
+        return 1;
+    }
+
+    if (chdir(args[1]) != 0) {
+        fprintf(stderr, "Krill: cd: %s: %s\n", args[1], strerror(errno));
+    }
+
     return 1;
 }
 
