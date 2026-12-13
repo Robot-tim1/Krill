@@ -32,12 +32,34 @@ int krill_num_builtins() {
 }
 
 int krill_execute(command_t **commands) {
-    if (commands[0]->tokens[0] == NULL) {
+    if (!commands[0]->tokens[0]) {
+        if (commands[0]->redirection) {
+            if (commands[0]->redirection != REDIRECTION_IN) {
+                int flag = O_TRUNC;
+                if (commands[0]->redirection == REDIRECTION_APPEND || commands[0]->redirection == REDIRECTION_ERROR_APPEND) {
+                    flag = O_APPEND;
+                }
+                
+                int fd = open(commands[0]->filename, O_WRONLY | O_CREAT | flag, 0644);
+                if (fd == -1) {
+                    fprintf(stderr, "Krill: %s: %s\n", commands[0]->filename, strerror(errno));
+                    return 1;
+                }
+                close(fd);
+            } else {
+                int fd = open(commands[0]->filename, O_RDONLY);
+                if (fd == -1) {
+                    fprintf(stderr, "Krill: %s: %s\n", commands[0]->filename, strerror(errno));
+                    return 1;
+                }
+                close(fd);
+            }
+        }
         return 1;
     }
 
     int i;
-    if (commands[1] == NULL) {
+    if (!commands[1]) {
         char **args = commands[0]->tokens;
         if (strcmp(args[0], "cd") == 0) {
             return krill_cd(args);
@@ -85,6 +107,9 @@ int krill_execute(command_t **commands) {
         }
 
         for (int j = 0; j < krill_num_builtins(); j++) {
+            if (!commands[i]->tokens[0]) {
+                break;
+            }
             if (strcmp(commands[i]->tokens[0], builtin_str[j]) == 0) {
                 state.is_builtin = true;
                 break;
@@ -196,7 +221,7 @@ static int krill_launch(command_state_t *state, command_t *command) {
                 redirection_fd = STDERR_FILENO;
                 break;
             case REDIRECTION_IN:
-                fd = open(command->filename, O_RDONLY, 0644);
+                fd = open(command->filename, O_RDONLY);
                 redirection_fd = STDIN_FILENO;
                 break;
         }
@@ -210,6 +235,10 @@ static int krill_launch(command_state_t *state, command_t *command) {
             close(fd);
         }
         
+        if (!command->tokens[0]) {
+            _exit(EXIT_SUCCESS);
+        }
+
         if (state->is_builtin) {
             for (int i = 0; i < krill_num_builtins(); i++) {
                 if (strcmp(command->tokens[0], builtin_str[i]) == 0) {

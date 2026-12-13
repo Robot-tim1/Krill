@@ -32,6 +32,7 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
     }
     command->tokens = tokens;
     command->filename = NULL;
+    command->redirection = 0;
 
     command_t **commands = malloc(TOK_BUFSIZE * sizeof(command_t *));
     if (!commands) {
@@ -62,7 +63,7 @@ command_t **krill_split_line(repl_state_t *repl_state, const char *line) {
         return NULL;
     }
 
-    if (state.is_double_quoted || state.is_single_quoted || (!state.token && state.redirection_parse) || (!state.token && state.word_position == 0 && state.command_position != 0)) {
+    if (state.is_double_quoted || state.is_single_quoted || (!state.token && state.redirection_parse) || (!state.token && !state.command->redirection && state.word_position == 0 && state.command_position != 0)) {
         char *temp = repl_state->prompt;
         repl_state->prompt = "> ";
         repl_state->secondary = true;
@@ -395,6 +396,7 @@ static int handle_pipe(token_state_t *state) {
     }
     command->tokens = tokens;
     command->filename = NULL;
+    command->redirection = 0;
     state->command = command;
 
     return 1;
