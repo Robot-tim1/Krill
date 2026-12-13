@@ -39,10 +39,11 @@ int krill_execute(command_t **commands) {
     int i;
     if (commands[1] == NULL) {
         char **args = commands[0]->tokens;
-        for (i = 0; i < krill_num_builtins(); i++) {
-            if (strcmp(args[0], builtin_str[i]) == 0) {
-                return builtin_func[i](args);
-            }
+        if (strcmp(args[0], "cd") == 0) {
+            return krill_cd(args);
+        }
+        if (strcmp(args[0], "exit") == 0) {
+            return krill_exit(args);
         }
     }
 
