@@ -8,6 +8,8 @@ typedef enum Redirection {
     REDIRECTION_IN,
     REDIRECTION_ERROR_OUT,
     REDIRECTION_ERROR_APPEND,
+    REDIRECTION_BOTH_OUT,
+    REDIRECTION_BOTH_APPEND,
 } redirection_t;
 
 typedef struct Command {

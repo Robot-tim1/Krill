@@ -225,6 +225,25 @@ static int krill_parse_line(token_state_t *state, const char *line) {
             continue;
         }
 
+        if (line[line_position] == '&' && line[line_position+1] == '>' && !state->is_double_quoted && !state->is_single_quoted) {
+            line_position += 2;
+            state->redirection_parse = true;
+            if (line[line_position] == '>') {
+                line_position++;
+                state->command->redirection = REDIRECTION_BOTH_APPEND;
+                if (line[line_position] == '>') {
+                    fprintf(stderr, "Krill: syntax error near unexpected token `>'\n");
+                    return 0;
+                }
+            } else {
+                state->command->redirection = REDIRECTION_BOTH_OUT;
+            }
+            if (state->token) {
+                add_token(state);
+            }
+            continue;
+        }
+
         if (line[line_position] == '<' && !state->is_double_quoted && !state->is_single_quoted) {
             line_position++;
             state->redirection_parse = true;

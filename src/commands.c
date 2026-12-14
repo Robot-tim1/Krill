@@ -36,7 +36,7 @@ int krill_execute(command_t **commands) {
         if (commands[0]->redirection) {
             if (commands[0]->redirection != REDIRECTION_IN) {
                 int flag = O_TRUNC;
-                if (commands[0]->redirection == REDIRECTION_APPEND || commands[0]->redirection == REDIRECTION_ERROR_APPEND) {
+                if (commands[0]->redirection == REDIRECTION_APPEND || commands[0]->redirection == REDIRECTION_ERROR_APPEND || commands[0]->redirection == REDIRECTION_BOTH_APPEND) {
                     flag = O_APPEND;
                 }
                 
@@ -203,6 +203,7 @@ static int krill_launch(command_state_t *state, command_t *command) {
 
         int fd = -2;
         int redirection_fd = -1;
+        int redirection_fd2 = -1;
         switch (command->redirection) {
             case REDIRECTION_OUT:
                 fd = open(command->filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -220,6 +221,16 @@ static int krill_launch(command_state_t *state, command_t *command) {
                 fd = open(command->filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
                 redirection_fd = STDERR_FILENO;
                 break;
+            case REDIRECTION_BOTH_OUT:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+                redirection_fd = STDOUT_FILENO;
+                redirection_fd2 = STDERR_FILENO;
+                break;
+            case REDIRECTION_BOTH_APPEND:
+                fd = open(command->filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
+                redirection_fd = STDOUT_FILENO;
+                redirection_fd2 = STDERR_FILENO;
+                break;
             case REDIRECTION_IN:
                 fd = open(command->filename, O_RDONLY);
                 redirection_fd = STDIN_FILENO;
@@ -232,6 +243,9 @@ static int krill_launch(command_state_t *state, command_t *command) {
 
         if (fd >= 0) {
             dup2(fd, redirection_fd);
+            if (redirection_fd2 != -1) {
+                dup2(fd, redirection_fd2);
+            }
             close(fd);
         }
         
