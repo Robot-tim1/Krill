@@ -46,9 +46,11 @@ void krill_loop(void) {
     }
 
     pid_t shell_pgid = getpid();
-    if (setpgid(shell_pgid, shell_pgid) == -1) {
-        perror("Krill: setpgid");
-        return;
+    if (getsid(0) != shell_pgid) {
+        if (setpgid(shell_pgid, shell_pgid) == -1) {
+            perror("Krill: setpgid");
+            return;
+        }
     }
     set_foreground_group(shell_pgid);
 
