@@ -39,3 +39,6 @@ Below is a list of limitations and shortcuts taken during the development of Kri
 
 ## Motivation
 I always found C to be interesting and this shell project was an excuse for me to sink my teeth into it more deeply and to learn more about it, which I did plenty while working on it.
+
+## Contributing
+This project does not accept pull requests.
