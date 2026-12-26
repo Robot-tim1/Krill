@@ -13,7 +13,7 @@ Download the prebuilt binary from **Releases** (compiled for WSL 2) and launch i
 ```sh
 git clone https://github.com/Robot-tim1/Krill.git && cd Krill
 make
-./krill
+./bin/krill
 ```
 
 ## Features
