@@ -17,13 +17,13 @@ make
 ```
 
 ## Features
-- Reads user input by setting the terminal to raw mode and reads input byte by byte. 
-- Cursor movement and line editing are supported, with support of multi-line commands that don't include newlines. 
+- Reads user input by setting the terminal to raw mode and reads input byte by byte
+- Cursor movement and line editing are supported, with support of multi-line commands that don't include newlines
 - Supports shortcuts like Ctrl-U/K/Y and Ctrl-A/E
-- Parses lines with a custom hand-rolled parser that supports parsing quotes, pipes and redirections. 
-- Unfinished commands prompt a continuation prompt until the command is valid.
-- Sets foreground group on command execution and sets pgid for each command. 
-- Routes stdin, stderr and stdout on pipe or redirection and waits for all child processes to finish.
+- Parses lines with a custom hand-rolled parser that supports parsing quotes, pipes and redirections
+- Unfinished commands prompt a continuation prompt until the command is valid
+- Sets foreground group on command execution and sets pgid for each command
+- Routes stdin, stderr and stdout on pipe or redirection and waits for all child processes to finish
 
 ## Limitations
 Below is a list of limitations and shortcuts taken during the development of Krill.
